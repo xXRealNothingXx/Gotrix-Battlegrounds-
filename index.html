@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080b19">
+<title>Gotrix Battlegrounds</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gotrix Battlegrounds">
+
+<style>
+*{box-sizing:border-box;touch-action:manipulation}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b19;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;left:0;right:0;top:0;padding:12px 12px 0;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;pointer-events:none;text-shadow:0 2px 4px #000}
+.name{font-weight:900;font-size:clamp(11px,3vw,16px);letter-spacing:.06em}.right{text-align:right}
+.bar{height:13px;background:#24283c;border:2px solid #d7e5ff;border-radius:20px;overflow:hidden;margin-top:5px}
+.fill{height:100%;width:100%;background:linear-gradient(90deg,#39e0b5,#a7ffdb);transition:width .18s}
+#enemyFill{background:linear-gradient(90deg,#ff4f75,#ffb0c0)}
+#round{font-weight:900;font-size:12px;letter-spacing:.13em;text-align:center;padding-top:2px;color:#bfe6ff}
+#message{position:fixed;top:24%;left:0;right:0;text-align:center;font-weight:1000;font-size:clamp(23px,7vw,42px);letter-spacing:.08em;text-shadow:0 4px 12px #000;pointer-events:none}
+#sub{font-size:12px;letter-spacing:.04em;color:#d8e9ff}
+#controls{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 16px;gap:12px}
+.pad,.attacks{display:flex;gap:9px;align-items:end}
+button{border:1px solid #a9caff88;color:white;background:linear-gradient(145deg,#27385e,#101a35);box-shadow:0 5px 16px #0008;border-radius:18px;font-weight:900;min-width:54px;height:55px;font-size:18px}
+button:active{transform:scale(.94);filter:brightness(1.4)}
+.move{width:58px;height:58px;border-radius:50%;font-size:22px}
+.attack{width:61px;height:61px;border-radius:50%;font-size:12px}
+#special{background:linear-gradient(145deg,#7338a8,#241448);border-color:#e5b7ff}
+#hint{position:fixed;bottom:88px;left:0;right:0;text-align:center;font-size:11px;color:#d1dcf6aa;pointer-events:none}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#070b1de8,#11152be8);padding:24px}
+.panel{max-width:440px;text-align:center;border:1px solid #8abaff66;border-radius:24px;padding:24px;background:#10172beF;box-shadow:0 20px 70px #0009}
+h1{font-size:clamp(28px,8vw,44px);line-height:1;margin:0;color:#bde4ff;text-shadow:0 0 22px #429bff}
+.panel p{color:#d5e4ff;line-height:1.5;font-size:14px}
+#play{height:50px;padding:0 28px;border-radius:14px;background:linear-gradient(90deg,#2377bd,#7046bb);font-size:15px}
+small{color:#9db2d4}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div><div class="name">NOCTIS CAT <span style="color:#7de7ff">P1</span></div><div class="bar"><div id="playerFill" class="fill"></div></div></div>
+ <div id="round">ROUND 01<br><span id="timer">60</span></div>
+ <div class="right"><div class="name">VERDE BYTE <span style="color:#ff829e">CPU</span></div><div class="bar"><div id="enemyFill" class="fill"></div></div></div>
+</div>
+<div id="message">GOTRIX BATTLEGROUNDS<div id="sub">PROTOTYPE 0.1 · ARENA DE PRUEBA</div></div>
+<div id="hint">Mueve · golpea · carga tu especial</div>
+<div id="controls">
+ <div class="pad"><button class="move" data-key="left">◀</button><button class="move" data-key="right">▶</button></div>
+ <div class="attacks"><button class="attack" data-key="hit">GOLPE</button><button class="attack" data-key="kick">PATADA</button><button class="attack" id="special" data-key="special">ESPECIAL</button></div>
+</div>
+<div id="start"><div class="panel"><h1>GOTRIX<br>BATTLEGROUNDS</h1><p>Primera prueba móvil: entra a la arena, enfréntate a la CPU y prueba los controles táctiles.</p><p><b>Personaje de prueba:</b> Noctis Cat<br><b>Rival CPU:</b> Verde Byte</p><button id="play">ENTRAR A LA ARENA</button><p><small>Prototipo 3D experimental · requiere conexión para cargar Three.js</small></p></div></div>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{})); }
+const mount=document.querySelector('#game');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x080d22); scene.fog=new THREE.Fog(0x080d22,18,38);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,100); camera.position.set(0,7.2,13.8); camera.lookAt(0,1.4,0);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x9fcaff,0x171025,2.0));
+const key=new THREE.DirectionalLight(0xffffff,3.1);key.position.set(-5,10,7);key.castShadow=true;scene.add(key);
+const rim=new THREE.PointLight(0x397dff,24,20);rim.position.set(4,4,-5);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.CylinderGeometry(7.2,7.2,.35,64),new THREE.MeshStandardMaterial({color:0x20294c,metalness:.45,roughness:.55}));floor.position.y=-.2;floor.receiveShadow=true;scene.add(floor);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(6.4,.055,8,100),new THREE.MeshBasicMaterial({color:0x56cfff}));ring.rotation.x=Math.PI/2;ring.position.y=.02;scene.add(ring);
+for(let i=0;i<16;i++){const a=i/16*Math.PI*2;const pillar=new THREE.Mesh(new THREE.BoxGeometry(.18,2.8,.18),new THREE.MeshStandardMaterial({color:i%2?0x3155a2:0x7d3cb3,emissive:i%2?0x102b70:0x32104c}));pillar.position.set(Math.cos(a)*7.1,1.15,Math.sin(a)*7.1);scene.add(pillar)}
+const grid=new THREE.GridHelper(14,28,0x3871a6,0x26345b);grid.position.y=.01;scene.add(grid);
+function makeFighter(main,accent,kind){
+ const group=new THREE.Group();scene.add(group);
+ const mat=new THREE.MeshStandardMaterial({color:main,roughness:.58,metalness:.12});
+ const trim=new THREE.MeshStandardMaterial({color:accent,emissive:accent,emissiveIntensity:.22,metalness:.25});
+ const dark=new THREE.MeshStandardMaterial({color:0x111522,roughness:.8});
+ const skin=new THREE.MeshStandardMaterial({color:kind==='cat'?0xf4c5c5:0xb7e5a0});
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.75,5,10),mat);body.position.y=1.25;body.castShadow=true;group.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.38,18,14),skin);head.position.y=2.05;head.castShadow=true;group.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.405,18,12,0,Math.PI*2,0,Math.PI*.58),dark);hair.position.set(0,2.12,0);group.add(hair);
+ const eyeMat=new THREE.MeshBasicMaterial({color:accent});
+ for(const x of [-.14,.14]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),eyeMat);eye.position.set(x,2.06,.34);group.add(eye)}
+ for(const x of [-.25,.25]){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.55,4,8),mat);arm.position.set(x,1.3,.02);arm.rotation.z=x<0?.22:-.22;group.add(arm);const glove=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),trim);glove.position.set(x*1.15,.98,.04);group.add(glove);
+ const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.62,4,8),dark);leg.position.set(x*.62,.48,0);group.add(leg)}
+ if(kind==='cat'){for(const x of [-.25,.25]){const ear=new THREE.Mesh(new THREE.ConeGeometry(.16,.48,4),dark);ear.position.set(x,2.48,0);ear.rotation.z=x<0?.18:-.18;group.add(ear)}}
+ else {for(const x of [-.28,.28]){const horn=new THREE.Mesh(new THREE.ConeGeometry(.12,.38,8),trim);horn.position.set(x,2.43,0);horn.rotation.z=x<0?.25:-.25;group.add(horn)}}
+ const aura=new THREE.Mesh(new THREE.TorusGeometry(.65,.025,6,40),trim);aura.rotation.x=Math.PI/2;aura.position.y=.08;group.add(aura);
+ group.userData={body,arms:group.children.filter(o=>o.geometry?.type==='CapsuleGeometry').slice(1,3),baseY:0};return group;
+}
+const player=makeFighter(0x171c2d,0x2edbff,'cat');player.position.set(-2,0,.5);
+const enemy=makeFighter(0x30451f,0x9bff38,'alien');enemy.position.set(2,0,-.2);enemy.rotation.y=Math.PI;
+let hp=100,ehp=100,time=60,playing=false,ended=false,energy=0,move=0,attackUntil=0,enemyAttackAt=0,last=performance.now();
+const $=id=>document.getElementById(id);
+function bars(){$('playerFill').style.width=hp+'%';$('enemyFill').style.width=ehp+'%';$('special').style.opacity=energy>=100?1:.45;$('special').textContent=energy>=100?'ULTRA':'ESPECIAL'}
+function msg(t){$('message').innerHTML=t+'<div id="sub">GOTRIX BATTLEGROUNDS</div>'}
+function hit(type){if(!playing||ended)return;if(type==='special'&&energy<100)return;let d=type==='special'?25:type==='kick'?12:8;if(type==='special')energy=0;else energy=Math.min(100,energy+18);if(Math.abs(player.position.x-enemy.position.x)<2.5){ehp=Math.max(0,ehp-d);enemy.position.x=Math.min(3.5,enemy.position.x+.24);enemyAttackAt=performance.now()+650;msg(type==='special'?'¡GOTRIX BURST!':'¡IMPACTO!');setTimeout(()=>{if(playing&&!ended)msg('ROUND 01')},550)}bars();if(ehp<=0){ended=true;msg('¡VICTORIA!');}}
+const held={left:false,right:false};
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();if(k==='left'||k==='right'){held[k]=true;move=k==='left'?-1:1}else hit(k)});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>{if(k==='left'||k==='right'){held[k]=false;move=held.left?-1:held.right?1:0}}))});
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')move=-1;if(e.key==='ArrowRight')move=1;if(e.key==='j')hit('hit');if(e.key==='k')hit('kick');if(e.key==='l')hit('special')});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'&&move===-1)move=0;if(e.key==='ArrowRight'&&move===1)move=0});
+$('play').onclick=()=>{$('start').style.display='none';playing=true;msg('¡PELEA!');setTimeout(()=>{if(playing&&!ended)msg('ROUND 01')},900)};
+function animate(now){requestAnimationFrame(animate);let dt=Math.min((now-last)/1000,.04);last=now;
+ if(playing&&!ended){time=Math.max(0,time-dt);$('timer').textContent=Math.ceil(time);player.position.x=THREE.MathUtils.clamp(player.position.x+move*dt*3.4,-4.5,4.5);
+ const dx=player.position.x-enemy.position.x;if(Math.abs(dx)>1.45)enemy.position.x+=Math.sign(dx)*dt*.75;
+ enemy.lookAt(player.position.x,0,player.position.z);player.rotation.y=0;
+ if(now>enemyAttackAt&&Math.abs(dx)<1.75){hp=Math.max(0,hp-.08);if(Math.random()<.012)enemyAttackAt=now+900}
+ if(hp<=0){ended=true;msg('DERROTA')}if(time<=0){ended=true;msg(ehp<hp?'¡VICTORIA!':'¡TIEMPO!')}
+ }
+ const bob=Math.sin(now*.004)*.045;player.position.y=bob;enemy.position.y=-bob;
+ player.userData.body.rotation.z=move*.06;enemy.userData.body.rotation.z=Math.sin(now*.003)*.035;
+ renderer.render(scene,camera)}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+bars();
+</script>
+</body>
+</html>
